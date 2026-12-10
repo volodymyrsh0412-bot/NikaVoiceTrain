@@ -57,6 +57,8 @@ jobs:
           ls -la up
           [ -f up/uk.tar.gz ] || { echo "НЕМАЄ УКРАЇНСЬКИХ ЗАПИСІВ у тому запуску"; exit 1; }
       - if: steps.st.outputs.skip != '1'
+        env:
+          REUSE_DATASET: '1'
         run: bash tools/kaggle_up.sh
       - if: steps.st.outputs.skip != '1'
         run: bash tools/kaggle_push.sh uk

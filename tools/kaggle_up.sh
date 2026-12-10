@@ -9,6 +9,12 @@ cat > up/dataset-metadata.json <<J
 {"title": "nika-voice-data", "id": "$DS", "licenses": [{"name": "CC-BY-SA-4.0"}]}
 J
 echo "ім'я Kaggle: $KAGGLE_USERNAME"
+# Version 5: from upload.yml the records already on Kaggle are used again (no new upload).
+if [ "$REUSE_DATASET" = "1" ]; then
+  s=$(kaggle datasets status "$DS" 2>&1 || true)
+  echo "стан набору: $s"
+  case "$s" in *ready*) echo "Набір записів уже є на Kaggle, використовую його."; exit 0;; esac
+fi
 if kaggle datasets status "$DS" >/dev/null 2>&1; then
   out=$(kaggle datasets version -p up -m "new records" -r skip 2>&1) || true
 else
@@ -23,7 +29,8 @@ esac
 for i in $(seq 1 60); do
   s=$(kaggle datasets status "$DS" 2>&1 || true)
   echo "стан набору: $s"
-  case "$s" in *ready*) exit 0;; *403*|*Forbidden*) echo "НЕМАЄ ДОСТУПУ ДО НАБОРУ, перевірте ім'я Kaggle"; exit 1;; esac
+  # Version 5: just after creation Kaggle answers 403 for a few minutes — that is "not ready yet".
+  case "$s" in *ready*) exit 0;; esac
   sleep 20
 done
 echo "набір так і не став готовим"; exit 1
