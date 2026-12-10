@@ -1,7 +1,7 @@
 #!/bin/bash
 # Records -> one private Kaggle dataset "nika-voice-data" (uk.tar.gz, ru.tar.gz, en.tar.gz).
 set -e
-pip install -q -U kaggle
+pip install -q -U kaggle six
 if [ -z "$KAGGLE_API_TOKEN" ] || [ -z "$KAGGLE_USERNAME" ]; then echo "НЕМАЄ КЛЮЧА АБО ІМЕНІ KAGGLE"; exit 1; fi
 mkdir -p ~/.kaggle && printf '%s' "$KAGGLE_API_TOKEN" > ~/.kaggle/access_token && chmod 600 ~/.kaggle/access_token
 DS="$KAGGLE_USERNAME/nika-voice-data"
