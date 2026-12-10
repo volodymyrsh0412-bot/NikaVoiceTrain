@@ -30,7 +30,7 @@ set M_DONE=ГОТОВО. Навчання українського голосу 
 cd /d "%~dp0"
 rem Version 4: everything goes to navchannya-log.txt; on any failure it is copied to error.txt in this folder.
 set "LOG=%~dp0navchannya-log.txt"
-echo ===== %date% %time% prodovzhyty.bat, version 5 >> "%LOG%"
+echo ===== %date% %time% prodovzhyty.bat, version 6 >> "%LOG%"
 set GH=%ProgramFiles%\GitHub CLI\gh.exe
 set "PATH=%ProgramFiles%\GitHub CLI;%PATH%"
 

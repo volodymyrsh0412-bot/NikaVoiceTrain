@@ -118,14 +118,22 @@ log("рядків:", len(rows), "приклад:", rows[0])
 # ---- 3. Початкова точка: готовий голос Piper середньої якості
 from huggingface_hub import hf_hub_download, list_repo_files  # noqa: E402
 
-files = list_repo_files("rhasspy/piper-checkpoints")
+# Version 6: piper-checkpoints is a DATASET repository on Hugging Face (as a model it answers 401/404).
+REPO_TYPE = "dataset"
+try:
+    files = list_repo_files("rhasspy/piper-checkpoints", repo_type="dataset")
+except Exception as e:  # noqa: BLE001
+    log("як набір даних не вийшло:", e)
+    REPO_TYPE = "model"
+    files = list_repo_files("rhasspy/piper-checkpoints")
+log("файлів у piper-checkpoints:", len(files))
 want = {"uk": ["ru/ru_RU/irina/medium", "ru/ru_RU/"], "ru": ["ru/ru_RU/irina/medium", "ru/ru_RU/"],
         "en": ["en/en_US/lessac/medium", "en/en_US/"]}[VOICE]
 ckpt = None
 for pref in want:
     c = [f for f in files if f.startswith(pref) and f.endswith(".ckpt") and "medium" in f]
     if c:
-        ckpt = hf_hub_download("rhasspy/piper-checkpoints", sorted(c)[-1])
+        ckpt = hf_hub_download("rhasspy/piper-checkpoints", sorted(c)[-1], repo_type=REPO_TYPE)
         break
 log("початкова точка:", ckpt)
 if ckpt is None:
