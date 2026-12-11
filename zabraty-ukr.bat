@@ -72,22 +72,33 @@ if not defined GE git config --global user.email "volodymyrsh0412@gmail.com"
 for /f %%a in ('gh api user --jq .login') do set OWNER=%%a
 set REPO=%OWNER%/NikaVoiceTrain
 echo %M_REPO% https://github.com/%REPO%
-git add .github/workflows/rescue.yml tools/rescue_voice.sh tools/rozklasty.ps1 zabraty.bat zabraty-ukr.bat >nul 2>nul
+set LOG=%~dp0rescue-log.txt
+echo --- push --- > "%LOG%"
+git add .github/workflows/rescue.yml tools/rescue_voice.sh tools/rozklasty.ps1 zabraty.bat zabraty-ukr.bat >> "%LOG%" 2>&1
 git diff --cached --quiet
 if errorlevel 1 (
   echo %M_PUSH%
-  git commit -m "Rescue voice [skip ci]" >nul
-  git push origin HEAD:main > "%~dp0error.txt" 2>&1
-  if errorlevel 1 (
-    git pull --rebase origin main >> "%~dp0error.txt" 2>&1
-    git push origin HEAD:main >> "%~dp0error.txt" 2>&1
-  )
+  git commit -m "Rescue voice [skip ci]" >> "%LOG%" 2>&1
+)
+git push origin HEAD:main >> "%LOG%" 2>&1
+if errorlevel 1 (
+  git pull --rebase origin main >> "%LOG%" 2>&1
+  git push origin HEAD:main >> "%LOG%" 2>&1
 )
 set OLD=
 for /f %%i in ('gh run list --repo %REPO% --workflow rescue.yml --limit 1 --json databaseId --jq ".[0].databaseId" 2^>nul') do set OLD=%%i
-gh workflow run rescue.yml --repo %REPO% -f voice=uk
-if errorlevel 1 goto norun
 echo %M_WAIT%
+rem GitHub needs some time to see a new workflow file, so try again for up to 3 minutes.
+set T=0
+:dispatch
+echo --- dispatch %T% --- >> "%LOG%"
+gh workflow run rescue.yml --repo %REPO% --ref main -f voice=uk >> "%LOG%" 2>&1
+if not errorlevel 1 goto dispatched
+set /a T+=1
+if %T% GEQ 18 goto norun
+timeout /t 10 /nobreak >nul
+goto dispatch
+:dispatched
 set RID=
 set N=0
 :waitrun
@@ -98,7 +109,14 @@ set /a N+=1
 if %N% GEQ 40 goto norun
 goto waitrun
 :norun
-gh run list --repo %REPO% > "%~dp0error.txt" 2>&1
+copy /y "%LOG%" "%~dp0error.txt" >nul
+echo --- git status --- >> "%~dp0error.txt"
+git status -sb >> "%~dp0error.txt" 2>&1
+git log --oneline -3 >> "%~dp0error.txt" 2>&1
+echo --- workflows --- >> "%~dp0error.txt"
+gh workflow list --repo %REPO% --all >> "%~dp0error.txt" 2>&1
+echo --- remote file --- >> "%~dp0error.txt"
+gh api repos/%REPO%/contents/.github/workflows/rescue.yml --jq .path >> "%~dp0error.txt" 2>&1
 clip < "%~dp0error.txt"
 powershell -c "[console]::beep(400,800)"
 echo.
