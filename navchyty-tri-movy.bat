@@ -11,7 +11,7 @@ set M_LOGIN4=3. Якщо є кнопка Authorize, натисніть її.
 set M_SCOPE=Потрібен додатковий дозвіл. Зробіть так само: Enter тут, у браузері Control V, Enter, Authorize.
 set M_MYREPO=Мій репозиторій:
 set M_PUSHERR=ПОМИЛКА. Скопіюйте весь текст з вікна і надішліть Claude.
-set M_WAIT=Передаю записи на Kaggle і запускаю навчання, це до години. Вікно не закривайте.
+set M_WAIT=Запускаю на Kaggle навчання одного голосу на три мови, це кілька хвилин. Вікно не закривайте.
 set M_NORUNINFO=Збірка не з'явилася. Збираю відомості для Claude.
 set M_NORUN1=ЗБІРКА НЕ ЗАПУСТИЛАСЯ. Відомості скопійовано.
 set M_NORUN2=Напишіть Claude і натисніть Control V, щоб вставити їх.
@@ -25,12 +25,12 @@ set M_KUSER3=Введіть ваше ім'я на Kaggle латиницею, я�
 set M_KUSERIS=Ім'я Kaggle:
 set M_KUSERBAD=Ім'я має бути лише з латинських букв, цифр, дефіса або підкреслення. Запустіть файл ще раз.
 set M_SAVED=Текст помилки записано у файл error.txt у цій папці і скопійовано. Надішліть цей файл Claude.
-set M_DONE=ГОТОВО. Навчання українського голосу запущено або вже йшло. Приблизно через 10 годин запустіть zabraty.bat.
+set M_DONE=ГОТОВО. Навчання одного голосу на три мови запущено. Приблизно через 11 годин запустіть zabraty.bat, голос буде в папці golosy\multi.
 :m_done
 cd /d "%~dp0"
 rem Version 4: everything goes to navchannya-log.txt; on any failure it is copied to error.txt in this folder.
 set "LOG=%~dp0navchannya-log.txt"
-echo ===== %date% %time% prodovzhyty.bat, version 6 >> "%LOG%"
+echo ===== %date% %time% navchyty-tri-movy.bat, version 10 >> "%LOG%"
 set GH=%ProgramFiles%\GitHub CLI\gh.exe
 set "PATH=%ProgramFiles%\GitHub CLI;%PATH%"
 
@@ -105,7 +105,7 @@ call :savelog
 pause
 exit /b
 :kuserdone
-rem Version 2: send the fixed files without a new 6-hour recording ([skip ci]), then send the earlier records to Kaggle.
+rem Version 10: send the new files without a new 6-hour recording ([skip ci]), then start the training of one voice for three languages.
 set URL=https://github.com/%REPO%.git
 if not exist .git (
   git init -q >> "%LOG%" 2>&1
@@ -117,7 +117,7 @@ git rm --cached -q error.txt >nul 2>nul
 git rm --cached -q kaggle-token.txt >nul 2>nul
 git rm --cached -q navchannya-log.txt >nul 2>nul
 git add -A >> "%LOG%" 2>&1
-git commit -q -m "kaggle fix [skip ci]" >> "%LOG%" 2>&1
+git commit -q -m "one voice for three languages [skip ci]" >> "%LOG%" 2>&1
 git branch -M main >> "%LOG%" 2>&1
 git remote set-url origin %URL% >> "%LOG%" 2>&1
 git push -u origin main --force >> "%LOG%" 2>&1
@@ -128,25 +128,24 @@ if errorlevel 1 (
   pause
   exit /b
 )
-set DRUN=
-for /f %%i in ('gh run list --repo %REPO% --workflow data.yml --limit 1 --json databaseId --jq ".[0].databaseId" 2^>nul') do set DRUN=%%i
-if not defined DRUN goto norun
 set OLD=
-for /f %%i in ('gh run list --repo %REPO% --workflow upload.yml --limit 1 --json databaseId --jq ".[0].databaseId" 2^>nul') do set OLD=%%i
-timeout /t 5 /nobreak >nul
-echo records run: %DRUN% >> "%LOG%"
-gh workflow run upload.yml --repo %REPO% -f run=%DRUN% >> "%LOG%" 2>&1
+for /f %%i in ('gh run list --repo %REPO% --workflow multi.yml --limit 1 --json databaseId --jq ".[0].databaseId" 2^>nul') do set OLD=%%i
+rem A new workflow file needs a few seconds before GitHub knows it: up to 3 minutes of tries.
+set T=0
+:dispatch
+timeout /t 10 /nobreak >nul
+gh workflow run multi.yml --repo %REPO% >> "%LOG%" 2>&1
 if not errorlevel 1 goto started
-timeout /t 20 /nobreak >nul
-gh workflow run upload.yml --repo %REPO% -f run=%DRUN% >> "%LOG%" 2>&1
-if errorlevel 1 goto norun
+set /a T+=1
+if %T% GEQ 18 goto norun
+goto dispatch
 :started
 echo %M_WAIT%
 set RID=
 set N=0
 :waitrun
 timeout /t 5 /nobreak >nul
-for /f %%i in ('gh run list --repo %REPO% --workflow upload.yml --limit 1 --json databaseId --jq ".[0].databaseId" 2^>nul') do set RID=%%i
+for /f %%i in ('gh run list --repo %REPO% --workflow multi.yml --limit 1 --json databaseId --jq ".[0].databaseId" 2^>nul') do set RID=%%i
 if defined RID if not "%RID%"=="%OLD%" goto gotrun
 set /a N+=1
 if %N% GEQ 40 goto norun
@@ -154,6 +153,7 @@ goto waitrun
 :norun
 echo the run did not start >> "%LOG%"
 gh run list --repo %REPO% >> "%LOG%" 2>&1
+gh workflow list --repo %REPO% >> "%LOG%" 2>&1
 call :savelog
 powershell -c "[console]::beep(400,800)"
 echo.
@@ -181,6 +181,7 @@ if not "%CONC%"=="success" (
   pause
   exit /b
 )
+gh run view %RID% --repo %REPO% --log >> "%LOG%" 2>&1
 powershell -c "[console]::beep(800,500)"
 echo.
 echo %M_DONE%
