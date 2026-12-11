@@ -18,9 +18,9 @@ set M_NORUN2=Напишіть Claude і натисніть Control V, щоб в�
 set M_FAIL1=ЗБІРКА НЕ ВДАЛАСЯ. Текст помилки вже скопійовано.
 set M_FAIL2=Напишіть Claude і натисніть Control V, щоб вставити його.
 set M_REPO=Репозиторій:
-set M_KUSER=Введіть ваше ім'я користувача на Kaggle (як у профілі, латиницею) і натисніть Enter:
+set M_KUSER=Введіть ваше ім'я користувача на Kaggle, як у профілі, латиницею, і натисніть Enter:
 set M_NOTOKEN=Немає файла kaggle-token.txt поруч із цим файлом. Напишіть Claude.
-set M_DONE=Відомості в папці golosy поруч із цим файлом, файл STAN.txt каже, що з навчанням. Відкриваю папку.
+set M_DONE=Відомості в папці golosy поруч із цим файлом: STAN.txt каже, що з навчанням, а кожен готовий голос лежить у своїй папці uk, ru чи en. Відкриваю папку.
 :m_done
 cd /d "%~dp0"
 set GH=%ProgramFiles%\GitHub CLI\gh.exe
@@ -102,8 +102,10 @@ if not "%ST%"=="completed" (
   timeout /t 20 /nobreak >nul
   goto gotrun
 )
-if exist "%~dp0golosy" rmdir /s /q "%~dp0golosy"
-gh run download %RID% --repo %REPO% -n golosy -D "%~dp0golosy"
+if exist "%~dp0golosy-new" rmdir /s /q "%~dp0golosy-new"
+gh run download %RID% --repo %REPO% -n golosy -D "%~dp0golosy-new"
+rem Version 8: every voice goes to its own folder golosy\uk, golosy\ru, golosy\en; nothing is erased.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\rozklasty.ps1" -New "%~dp0golosy-new" -Golosy "%~dp0golosy" -Move
 set CONC=
 for /f %%c in ('gh run view %RID% --repo %REPO% --json conclusion --jq .conclusion 2^>nul') do set CONC=%%c
 if not "%CONC%"=="success" (
