@@ -11,6 +11,7 @@ set M_LOGIN4=3. Якщо є кнопка Authorize, натисніть її.
 set M_SCOPE=Потрібен додатковий дозвіл. Зробіть так само: Enter тут, у браузері Control V, Enter, Authorize.
 set M_MYREPO=Мій репозиторій:
 set M_PUSHERR=ПОМИЛКА. Скопіюйте весь текст з вікна і надішліть Claude.
+set M_NOTFULL=Цей файл треба запускати з повної папки navchannya-holosiv-1, де є й інші файли. Нічого не надіслано.
 set M_WAIT=Запускаю на Kaggle навчання одного голосу на три мови, це кілька хвилин. Вікно не закривайте.
 set M_NORUNINFO=Збірка не з'явилася. Збираю відомості для Claude.
 set M_NORUN1=ЗБІРКА НЕ ЗАПУСТИЛАСЯ. Відомості скопійовано.
@@ -106,6 +107,12 @@ pause
 exit /b
 :kuserdone
 rem Version 10: send the new files without a new 6-hour recording ([skip ci]), then start the training of one voice for three languages.
+rem Version 11: run only from the full folder, otherwise GitHub would lose the other files.
+if not exist "%~dp0.github\workflows\fetch.yml" (
+  echo %M_NOTFULL%
+  pause
+  exit /b
+)
 set URL=https://github.com/%REPO%.git
 if not exist .git (
   git init -q >> "%LOG%" 2>&1

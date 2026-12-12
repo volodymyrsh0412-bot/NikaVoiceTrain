@@ -1,0 +1,64 @@
+name: Upload and train (records from an earlier run)
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: 'The run of "Data and training" with the records'
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  kaggle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: ${{ vars.KAGGLE_USERNAME }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - id: st
+        run: |
+          pip install -q -U kaggle six
+          mkdir -p ~/.kaggle && printf '%s' "$KAGGLE_API_TOKEN" > ~/.kaggle/access_token && chmod 600 ~/.kaggle/access_token
+          kaggle --version
+          S=$(kaggle kernels status "$KAGGLE_USERNAME/nika-voice-train" 2>&1 || true)
+          echo "стан навчання: $S"
+          case "$S" in
+            *running*|*RUNNING*|*queued*|*QUEUED*) echo "Навчання вже йде, нічого не запускаю."; echo "skip=1" >> "$GITHUB_OUTPUT";;
+            *) echo "skip=0" >> "$GITHUB_OUTPUT";;
+          esac
+      - if: steps.st.outputs.skip != '1'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '{uk,ru,en}-[0-9]'
+          path: parts
+          run-id: ${{ github.event.inputs.run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - if: steps.st.outputs.skip != '1'
+        run: |
+          set -e
+          mkdir -p ds up
+          for v in uk ru en; do
+            mkdir -p ds/$v/wavs
+            : > ds/$v/metadata.csv
+            for d in parts/$v-*; do
+              [ -f "$d/metadata.csv" ] || continue
+              cp "$d"/wavs/*.wav ds/$v/wavs/ 2>/dev/null || true
+              cat "$d/metadata.csv" >> ds/$v/metadata.csv
+            done
+            sed -i '/^$/d' ds/$v/metadata.csv
+            echo "$v: рядків $(wc -l < ds/$v/metadata.csv), розмір $(du -sh ds/$v | cut -f1)"
+            if [ -s ds/$v/metadata.csv ]; then tar -czf up/$v.tar.gz -C ds $v; fi
+          done
+          ls -la up
+          [ -f up/uk.tar.gz ] || { echo "НЕМАЄ УКРАЇНСЬКИХ ЗАПИСІВ у тому запуску"; exit 1; }
+      - if: steps.st.outputs.skip != '1'
+        env:
+          REUSE_DATASET: '1'
+        run: bash tools/kaggle_up.sh
+      - if: steps.st.outputs.skip != '1'
+        run: bash tools/kaggle_push.sh uk

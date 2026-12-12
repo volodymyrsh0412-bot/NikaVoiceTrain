@@ -1,0 +1,30 @@
+name: Rescue voice
+on:
+  workflow_dispatch:
+    inputs:
+      voice:
+        description: 'The voice to find (uk, ru or en)'
+        default: 'uk'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  rescue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_USERNAME: ${{ vars.KAGGLE_USERNAME }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: bash tools/rescue_voice.sh "${{ github.event.inputs.voice }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vryatovano
+          path: vryatovano
+          retention-days: 7
